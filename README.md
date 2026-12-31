@@ -34,6 +34,11 @@ For example:
 $ python list.py -t -v ~/Music/
 ```
 
+Folder headings include the number of readable MP3 files directly in that
+folder and their total playing time in minutes and seconds, for example
+`Album (8, 64:41)`. Subfolders have their own totals. Folders at the depth
+limit are listed without reading their contents.
+
 ## What makes it possible?
 ### dev deps
 * [`virtualenv`](https://virtualenv.pypa.io/) - environment isolation scripts

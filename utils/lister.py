@@ -1,6 +1,7 @@
 import os
 import re
 
+from mutagen import MutagenError
 from mutagen.mp3 import MP3
 
 from utils import effects
@@ -71,27 +72,49 @@ class Lister:
         if depth == 0:
             return
 
+        self._list_folder(dir_path, offset, depth, None)
+
+    def _list_folder(self, dir_path, offset, depth, folder_name):
         files = []
+        folders = []
+        durations = []
 
         for file_name in sorted(os.listdir(dir_path)):
             file_path = os.path.join(dir_path, file_name)
 
             if os.path.isdir(file_path):
-                self.print_offset(offset)
-                print(self.highlight(file_name, 'bold'))
-
-                self.list(file_path,
-                          offset + 1,
-                          None if depth is None else depth - 1)
-
+                folders.append((file_name, file_path))
                 continue
 
             file_data = FileData(file_name)
 
-            if self.to_print_tags and file_data.is_mp3():
-                file_data.tags = self.collect_file_tags(MP3(file_path))
+            if file_data.is_mp3() and (folder_name or self.to_print_tags):
+                try:
+                    audio = MP3(file_path)
+                except (MutagenError, OSError):
+                    pass  # Still list unreadable files, without counting them.
+                else:
+                    durations.append(audio.info.length)
+                    if self.to_print_tags:
+                        file_data.tags = self.collect_file_tags(audio)
 
             files.append(file_data)
+
+        if folder_name:
+            if durations:
+                minutes, seconds = divmod(int(sum(durations)), 60)
+                folder_name += " ({}, {}:{:02d})".format(
+                    len(durations), minutes, seconds)
+            self.print_offset(offset - 1)
+            print(self.highlight(folder_name, 'bold'))
+
+        for name, path in folders:
+            if depth == 1:
+                self.print_offset(offset)
+                print(self.highlight(name, 'bold'))
+            else:
+                self._list_folder(path, offset + 1,
+                                  None if depth is None else depth - 1, name)
 
         folder_tags_length = self.max_tags_length(files)
         for file_data in files:
